@@ -87,11 +87,14 @@ Cron: `15 3 * * * /home/ubuntu/backup-db.sh` (03:15 UTC).
 - On the server, `~/.ssh/authorized_keys` line, read-only and limited to the backups folder:
   `command="rrsync -ro /home/ubuntu/backups",restrict ssh-ed25519 AAAA… nas-backup`
 - NAS script `/Volume1/vps-backups/pull.sh`: rsync from server, delete copies > 60 days, ping Healthchecks “NAS pull”.
-- NAS container (Docker Manager app doesn’t work; use SSH, port 9222):
+- NAS login (Docker Manager app doesn’t work; use SSH): `ssh -p 9222 amare-super-duper@amare-nas.local` (password manager: “Amare NAS”). The Mac’s SSH key is authorized, so no password is needed from the Mac.
+- `docker` isn’t on the NAS’s PATH; use the full path `/Volume1/@apps/DockerEngine/dockerd/bin/docker`.
+- NAS container:
 ```sh
-docker run -d --name vps-backup --restart unless-stopped -v /Volume1/vps-backups:/backups alpine:3.22 sh -c 'apk add -q --no-cache openssh-client rsync && echo "0 5 * * * sh /backups/pull.sh >> /backups/pull.log 2>&1" > /etc/crontabs/root && exec crond -f'
+/Volume1/@apps/DockerEngine/dockerd/bin/docker run -d --name vps-backup --restart always -v /Volume1/vps-backups:/backups alpine:3.22 sh -c 'apk add -q --no-cache openssh-client rsync && echo "0 5 * * * sh /backups/pull.sh >> /backups/pull.log 2>&1" > /etc/crontabs/root && exec crond -f'
 ```
-Runs 05:00 UTC.
+Runs 05:00 UTC. Use `--restart always`, not `unless-stopped`: on Oct 14, 2026 the NAS stopped the container and `unless-stopped` left it down for two months.
+- If Healthchecks says “NAS pull” is down: `docker ps -a | grep vps-backup`; if it shows Exited, `docker start vps-backup`, wait 30 s, then `docker exec vps-backup sh /backups/pull.sh` (should print “done”).
 
 ## Apps on this server
 
